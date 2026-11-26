@@ -1,307 +1,224 @@
-# Student Management System — Enterprise Java Lab (Experiments 1–9)
+# Student Management System - Enterprise Java Lab (Experiments 1–9)
 
-A production-grade RESTful API built with **Spring Boot**, **Spring Data JPA**, **PostgreSQL**, **Bean Validation**, and **Spring Security**, implementing the Enterprise Java Lab curriculum (Experiments 1 through 9).
-
----
-
-## 📋 Course Information
 * **Course:** Enterprise Java Lab
-* **Repository / Package Identifier:** `com.example.it30.studentmanagement`
-* **Technology Stack:** Java 21, Spring Boot 4.1.0, Spring Data JPA (Hibernate), PostgreSQL, Spring Security, JUnit 5, MockMvc, Maven
+* **Package:** `com.example.it30.studentmanagement`
+* **Technologies:** Java 21, Spring Boot 4, Spring Data JPA, PostgreSQL, Hibernate, Spring Security, JUnit 5, MockMvc
 
 ---
 
-## 🏛️ System Architecture
+## Project Overview
 
-The application adopts the industry-standard **Layered Architecture**:
+This repository contains the complete implementation of the Enterprise Java Lab experiments (1 through 9). The project is built using Spring Boot with a layered architecture (Controller, Service/Entity, Repository) connected to a PostgreSQL database.
 
-```
-                       HTTP Request (JSON / Auth)
-                                   │
-                                   ▼
-             ┌──────────────────────────────────────────┐
-             │      Security Layer (SecurityConfig)     │
-             │   (HTTP Basic Auth, CSRF, URL Filters)   │
-             └─────────────────────┬────────────────────┘
-                                   │
-                                   ▼
-             ┌──────────────────────────────────────────┐
-             │    Web / Controller (HelloController)    │
-             │   (@RestController, @Valid, Endpoints)   │
-             └─────────────────────┬────────────────────┘
-                                   │
-                                   ▼
-             ┌──────────────────────────────────────────┐
-             │     Persistence Layer (Repositories)     │
-             │    (StudentRepository, CourseRepository) │
-             └─────────────────────┬────────────────────┘
-                                   │
-                                   ▼
-             ┌──────────────────────────────────────────┐
-             │      Relational Database (PostgreSQL)    │
-             │       (students & course tables)         │
-             └──────────────────────────────────────────┘
-```
+It demonstrates building REST APIs, CRUD operations, database persistence, derived query methods, pagination and sorting, relational entity mappings (One-to-Many), input validation with global exception handling, automated integration testing, and basic security using Spring Security.
 
 ---
 
-## 🧪 Detailed Lab Experiments & Implementations (Experiments 1–9)
+## Lab Experiments Covered
 
-### Experiment 1: Spring Boot Project Setup & Fundamentals
-* **Objective:** Initialize a Spring Boot application using Maven, configure dependencies, and understand the project layout and `application.properties`.
-* **Implementation:** Configured `pom.xml` with Spring Boot starters and configured `application.properties` with port `8081` and database credentials.
+### Experiment 1 & 2: Project Setup & Basic REST Controller
+* Initialized Spring Boot project using Maven with `spring-boot-starter-webmvc`.
+* Configured `application.properties` (port `8081`).
+* Created `HelloController.java` with basic GET endpoints:
+  * `GET /hello` - returns a simple string response.
+  * `GET /student` - returns a sample Student JSON object.
 
-### Experiment 2: First REST Controller
-* **Objective:** Build a simple `@RestController` with GET endpoints returning text and JSON responses.
-* **Implementation:** Created `HelloController.java` exposing `/hello` returning `"Hello, Spring Boot!"` and `/student` returning a single `Student` JSON object serialized by Jackson.
+### Experiment 3: In-Memory CRUD Operations
+* Implemented full CRUD functionality using an in-memory `ArrayList<Student>` in the controller.
+* Handled HTTP methods:
+  * `GET /students` - retrieve all students.
+  * `POST /students` - add a student.
+  * `GET /students/{id}` - get student by ID (returns 404 if not found).
+  * `PUT /students/{id}` - update student details.
+  * `DELETE /students/{id}` - delete student from list.
 
-### Experiment 3: Full CRUD Operations (In-Memory Prototype)
-* **Objective:** Implement full Create, Read, Update, and Delete operations using HTTP methods (`GET`, `POST`, `PUT`, `DELETE`) with `@RequestBody` and `@PathVariable`.
-* **Implementation:** Prototyped full CRUD logic initially with an in-memory `ArrayList<Student>`, understanding HTTP status codes (200 OK, 404 Not Found).
-
-### Experiment 4: Database Persistence with Spring Data JPA
-* **Objective:** Replace in-memory storage with relational database persistence using Spring Data JPA and Hibernate ORM.
-* **Implementation:**
-  * Configured `Student.java` as a JPA `@Entity` mapped to `@Table(name = "students")`.
-  * Configured PostgreSQL datasource in `application.properties` with `spring.jpa.hibernate.ddl-auto=update`.
-  * Created `StudentRepository` extending `JpaRepository<Student, Integer>`, gaining built-in methods (`save()`, `findAll()`, `findById()`, `deleteById()`).
+### Experiment 4: Database Persistence using Spring Data JPA & PostgreSQL
+* Added `spring-boot-starter-data-jpa` and `postgresql` dependencies.
+* Configured PostgreSQL connection in `application.properties`:
+  * URL: `jdbc:postgresql://localhost:5432/studentdb`
+  * Hibernate setting: `spring.jpa.hibernate.ddl-auto=update`
+* Converted `Student.java` into a JPA `@Entity` mapped to table `students`.
+* Created `StudentRepository` interface extending `JpaRepository<Student, Integer>`.
+* Updated `HelloController` to inject `StudentRepository` and persist records directly in PostgreSQL.
 
 ### Experiment 5: Derived Queries, Pagination, and Sorting
-* **Objective:** Query database records without writing SQL queries, implement pagination, and sort results.
-* **Implementation:**
-  * **Derived Query Methods:** Added `findByName(String name)`, `findByNameContaining(String keyword)`, and `findByEmail(String email)` in `StudentRepository`. Spring Data JPA derives the SQL query directly from method signatures.
-  * **Pagination:** Added `Pageable` endpoint `GET /students/page?page=0&size=2`.
-  * **Sorting:** Added `GET /students/sort/name` leveraging `Sort.by("name")`.
+* Extended `StudentRepository` with custom derived query methods:
+  * `findByName(String name)`
+  * `findByNameContaining(String keyword)`
+  * `findByEmail(String email)`
+* Added pagination support using Spring Data's `Pageable`:
+  * `GET /students/page?page=0&size=2`
+* Added sorting endpoint using `Sort`:
+  * `GET /students/sort/name`
 
-### Experiment 6: One-to-Many Relationship (Student ──> Course)
-* **Objective:** Model and persist relational associations between entities using JPA annotations.
-* **Implementation:**
-  * One student can enroll in multiple courses.
-  * **`Course.java`:** Modeled as `@Entity` with `@ManyToOne` `@JsonBackReference private Student student;` (the owning side storing foreign key `student_id`).
-  * **`Student.java`:** Configured with `@OneToMany(mappedBy = "student", cascade = CascadeType.ALL, orphanRemoval = true)` and `@JsonManagedReference` to prevent circular JSON recursion.
-  * Added `CourseRepository` and exposed `POST /students/{studentId}/courses` to associate courses to a student.
+### Experiment 6: One-to-Many Relationship (Student -> Courses)
+* Modeled relationship: One Student can have multiple Courses.
+* Created `Course.java` entity with fields (`id`, `courseName`, `credits`) and `@ManyToOne` reference to `Student`.
+* Added `@OneToMany(mappedBy = "student", cascade = CascadeType.ALL, orphanRemoval = true)` in `Student.java`.
+* Used Jackson annotations `@JsonManagedReference` and `@JsonBackReference` to avoid circular JSON serialization issues.
+* Created `CourseRepository` and endpoint `POST /students/{studentId}/courses` to assign courses to a specific student.
 
 ### Experiment 7: Input Validation & Centralized Exception Handling
-* **Objective:** Validate incoming data and intercept validation exceptions globally to return user-friendly error responses.
-* **Implementation:**
-  * Added `spring-boot-starter-validation`.
-  * Annotated `Student.java` fields with `@NotBlank` and `@Email`.
-  * Enabled `@Valid` on `@RequestBody` parameters in `HelloController`.
-  * Created `GlobalExceptionHandler` with `@RestControllerAdvice` and `@ExceptionHandler(MethodArgumentNotValidException.class)` returning HTTP 400 Bad Request with field-specific error messages.
+* Added `spring-boot-starter-validation` dependency.
+* Added validation annotations to `Student.java`:
+  * `@NotBlank(message = "Student name is required")`
+  * `@NotBlank(message = "Student email is required")`
+  * `@Email(message = "Please provide a valid email address")`
+* Added `@Valid` in `HelloController` for POST and PUT requests.
+* Created `GlobalExceptionHandler` annotated with `@RestControllerAdvice` to intercept `MethodArgumentNotValidException` and return formatted JSON error messages with HTTP 400 Bad Request.
 
-### Experiment 8: REST API Testing using cURL & Automated Integration Tests
-* **Objective:** Verify all endpoints and status codes (200, 400, 401, 404) using cURL and write automated tests using JUnit 5 and `MockMvc`.
-* **Implementation:**
-  * Updated `Student.java` ID generation to `@GeneratedValue(strategy = GenerationType.IDENTITY)`.
-  * Created automated integration tests in `StudentManagementApplicationTests.java` testing the `/hello` endpoint, validation failures, database creation, and security checks.
+### Experiment 8: Automated API Testing (JUnit 5 & MockMvc)
+* Configured auto-increment primary keys using `@GeneratedValue(strategy = GenerationType.IDENTITY)`.
+* Created integration tests in `StudentManagementApplicationTests.java` using `@SpringBootTest` and `@AutoConfigureMockMvc`.
+* Automated tests verify:
+  * Context loading and application startup.
+  * Public `/hello` endpoint returning 200 OK.
+  * Unauthenticated requests to protected endpoints returning 401 Unauthorized.
+  * Authenticated requests returning 200 OK.
+  * Invalid student payloads properly triggering validation (400 Bad Request with field error messages).
+  * Valid student creation returning 200 OK with generated ID.
 
 ### Experiment 9: API Security with Spring Security
-* **Objective:** Secure REST API endpoints using authentication and authorization.
-* **Implementation:**
-  * Added `spring-boot-starter-security`.
-  * Configured credentials in `application.properties`:
-    * Username: `admin`
-    * Password: `admin123`
-  * Created `SecurityConfig.java` to define `SecurityFilterChain`:
-    * Public endpoint: `GET /hello` (permitted for all).
-    * Protected endpoints: `/students/**`, `/courses/**` (require HTTP Basic authentication).
-    * CSRF disabled for stateless REST API access.
+* Added `spring-boot-starter-security`.
+* Configured basic authentication credentials in `application.properties`:
+  * `spring.security.user.name=admin`
+  * `spring.security.user.password=admin123`
+* Created `SecurityConfig.java` to define the security filter chain:
+  * Public endpoint: `GET /hello` is accessible without authentication.
+  * Protected endpoints: all other routes (`/students/**`, `/courses/**`) require HTTP Basic authentication.
+  * CSRF disabled for stateless REST client testing.
 
 ---
 
-## 🚀 How to Run the Project
+## How to Run the Application
 
-### Prerequisites
-1. **Java Development Kit (JDK 21 or higher)**
-2. **Maven 3.9+** (or use included `./mvnw`)
-3. **PostgreSQL** running on `localhost:5432` with database `studentdb` created:
-   ```bash
-   psql -U postgres -c "CREATE DATABASE studentdb;"
-   ```
+### 1. Database Setup
+Make sure PostgreSQL is running on `localhost:5432` and create the database:
+```sql
+CREATE DATABASE studentdb;
+```
 
-### Application Configuration
-Review `src/main/resources/application.properties`:
+### 2. Configure Database Credentials
+Check `src/main/resources/application.properties` and verify your username and password:
 ```properties
 spring.application.name=student-management
 server.port=8081
 
-# PostgreSQL Configuration
 spring.datasource.url=jdbc:postgresql://localhost:5432/studentdb
 spring.datasource.username=postgres
 spring.datasource.password=
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
 
-# Spring Security Credentials (Lab Demo)
 spring.security.user.name=admin
 spring.security.user.password=admin123
 ```
 
-### Start the Application
-Run the following command from the project root:
+### 3. Build and Run
+Using Maven:
 ```bash
 mvn spring-boot:run
 ```
-The server will start at: `http://localhost:8081`
+The server will run on: `http://localhost:8081`
 
-### Run Automated Tests (JUnit 5 + MockMvc)
+### 4. Running Automated Tests
 ```bash
 mvn clean test
 ```
 
 ---
 
-## 📡 API Reference & Verification (cURL Commands)
+## Testing Endpoints with cURL
 
-### 1. Public Endpoint (No Auth Required)
+### Public Endpoint
 ```bash
 curl -i http://localhost:8081/hello
 ```
-* **Status:** `200 OK`
-* **Response:** `Hello, Spring Boot!`
 
----
-
-### 2. Security Verification (Experiment 9)
-
-#### A. Unauthorized Request (Missing Credentials):
+### Authentication Testing
+Unauthenticated request (returns 401 Unauthorized):
 ```bash
 curl -i http://localhost:8081/students
 ```
-* **Status:** `401 Unauthorized`
 
-#### B. Authorized Request (Valid Credentials):
+Authenticated request with valid credentials (returns 200 OK):
 ```bash
 curl -i -u admin:admin123 http://localhost:8081/students
 ```
-* **Status:** `200 OK`
 
-#### C. Invalid Credentials:
-```bash
-curl -i -u admin:wrongpassword http://localhost:8081/students
-```
-* **Status:** `401 Unauthorized`
-
----
-
-### 3. Student CRUD Operations (Experiments 3, 4, 8)
-
-#### A. Create Student (POST):
+### CRUD Operations
+Create a new student:
 ```bash
 curl -i -u admin:admin123 -X POST http://localhost:8081/students \
   -H "Content-Type: application/json" \
   -d '{"name":"Karan Verma","email":"karan@example.com"}'
 ```
-* **Status:** `200 OK`
-* **Response:** `{"id":8,"name":"Karan Verma","email":"karan@example.com","courses":[]}`
 
-#### B. Read Student by ID (GET):
+Get student by ID:
 ```bash
-curl -i -u admin:admin123 http://localhost:8081/students/8
+curl -i -u admin:admin123 http://localhost:8081/students/1
 ```
-* **Status:** `200 OK`
 
-#### C. Update Student (PUT):
+Update student:
 ```bash
-curl -i -u admin:admin123 -X PUT http://localhost:8081/students/8 \
+curl -i -u admin:admin123 -X PUT http://localhost:8081/students/1 \
   -H "Content-Type: application/json" \
   -d '{"name":"Karan Sharma","email":"karan.sharma@example.com"}'
 ```
-* **Status:** `200 OK`
 
-#### D. Delete Student (DELETE):
+Delete student:
 ```bash
-curl -i -u admin:admin123 -X DELETE http://localhost:8081/students/8
+curl -i -u admin:admin123 -X DELETE http://localhost:8081/students/1
 ```
-* **Status:** `200 OK`
-* **Response:** `Student deleted successfully`
 
-#### E. Verify Deletion (404 Not Found):
+### Search, Sort, and Pagination
+Search by name:
 ```bash
-curl -i -u admin:admin123 http://localhost:8081/students/8
+curl -u admin:admin123 http://localhost:8081/students/search/name/Jami
 ```
-* **Status:** `404 Not Found`
 
----
+Search by keyword:
+```bash
+curl -u admin:admin123 http://localhost:8081/students/search/name/contains/Alice
+```
 
-### 4. Search, Pagination & Sorting (Experiment 5)
+Sorted by name:
+```bash
+curl -u admin:admin123 http://localhost:8081/students/sort/name
+```
 
-* **Search by Exact Name:**
-  ```bash
-  curl -u admin:admin123 http://localhost:8081/students/search/name/Jami
-  ```
-* **Search by Partial Name (Keyword):**
-  ```bash
-  curl -u admin:admin123 http://localhost:8081/students/search/name/contains/Alice
-  ```
-* **Search by Email:**
-  ```bash
-  curl -u admin:admin123 http://localhost:8081/students/search/email/jami@example.com
-  ```
-* **Pagination (Page 0, 2 students per page):**
-  ```bash
-  curl -u admin:admin123 "http://localhost:8081/students/page?page=0&size=2"
-  ```
-* **Sorting (Alphabetical by Name):**
-  ```bash
-  curl -u admin:admin123 http://localhost:8081/students/sort/name
-  ```
+Pagination:
+```bash
+curl -u admin:admin123 "http://localhost:8081/students/page?page=0&size=2"
+```
 
----
-
-### 5. Relational Mapping: Student & Courses (Experiment 6)
-
-#### Assign Course to Student #1:
+### Course Relationship
+Add a course to a student:
 ```bash
 curl -i -u admin:admin123 -X POST http://localhost:8081/students/1/courses \
   -H "Content-Type: application/json" \
   -d '{"courseName":"Enterprise Java","credits":4}'
 ```
 
-#### View Student with Nested Courses:
+Get all courses:
 ```bash
-curl -u admin:admin123 http://localhost:8081/students/1
+curl -u admin:admin123 http://localhost:8081/courses
 ```
-* **Response:**
-  ```json
-  {
-    "id": 1,
-    "name": "Jami",
-    "email": "jami@example.com",
-    "courses": [
-      {
-        "id": 1,
-        "courseName": "Enterprise Java",
-        "credits": 4
-      }
-    ]
-  }
-  ```
 
----
-
-### 6. Bean Validation & Exception Handling (Experiment 7)
-
-#### Trigger Validation Error (HTTP 400 Bad Request):
+### Input Validation
+Test invalid student (returns 400 Bad Request with field errors):
 ```bash
 curl -i -u admin:admin123 -X POST http://localhost:8081/students \
   -H "Content-Type: application/json" \
   -d '{"name":"","email":"invalid-email"}'
 ```
-* **Status:** `400 Bad Request`
-* **Response:**
-  ```json
-  {
-    "name": "Student name is required",
-    "email": "Please provide a valid email address"
-  }
-  ```
 
 ---
 
-## 🎯 Key Learning Outcomes
-1. **Separation of Concerns:** Layered architecture clearly dividing HTTP handling (Controller), business rules (Entity/Validation), persistence (Repository), and security (SecurityConfig).
-2. **Object-Relational Mapping (ORM):** Managing database tables, relationships (`@OneToMany`, `@ManyToOne`), and foreign keys through Java objects rather than manual SQL queries.
-3. **Data Integrity & Validation:** Enforcing constraints at the presentation boundary using standard Bean Validation (`@Valid`, `@NotBlank`, `@Email`) and returning readable error envelopes using `@RestControllerAdvice`.
-4. **Security Principles:** Implementing authentication barriers to protect sensitive business endpoints while keeping landing or health endpoints publicly accessible.
-5. **Quality Assurance:** Building automated regression test suites with JUnit and MockMvc to safeguard API contracts across refactoring.
+## Learning Outcomes
+* Built a complete REST API using Spring Boot adhering to the Controller-Repository pattern.
+* Learned ORM mapping and handling relationships (`@OneToMany`, `@ManyToOne`) without circular recursion.
+* Understood query derivation in Spring Data JPA alongside pagination and sorting.
+* Handled validation errors centrally using `@RestControllerAdvice` and standard Bean Validation annotations.
+* Wrote integration tests with `MockMvc` to verify endpoint status codes and JSON response bodies.
+* Implemented basic authentication to secure API endpoints with Spring Security.
